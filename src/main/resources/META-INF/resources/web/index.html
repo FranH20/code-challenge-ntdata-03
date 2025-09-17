@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador de Eventos de Quarkus</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & ReactDOM CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <!-- Babel CDN for JSX support -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: #1a202c;
+        }
+    </style>
+    <link rel="icon" href="favicon.ico" type="image/x-icon" />
+</head>
+<body>
+
+<div id="root" class="w-full h-full p-4 flex justify-center items-center"></div>
+
+<script type="text/babel">
+    const { useState, useEffect } = React;
+
+    function ExchangeDisplay() {
+        const [events, setEvents] = useState([]);
+
+        useEffect(() => {
+            const fetchInitialData = async () => {
+                try {
+                    console.log("Fetching initial data from http://localhost:8080/exchange/all");
+                    const response = await fetch("http://localhost:8080/exchange/all");
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    const data = await response.json();
+                    console.log("Initial data fetched:", data);
+                    setEvents(data);
+                } catch (error) {
+                    console.error("Error fetching initial data:", error);
+                    return;
+                }
+
+                const eventSource = new EventSource("http://localhost:8080/exchange/realtime");
+
+                eventSource.addEventListener('exchange-update', (event) => {
+                    console.log("Datos del evento recibidos (crudo):", event.data);
+                    try {
+                        const newEvent = JSON.parse(event.data);
+                        console.log("Nuevo evento parseado:", newEvent);
+                        setEvents(prevEvents => [newEvent, ...prevEvents]);
+                    } catch (error) {
+                        console.error("Error al parsear el JSON:", error);
+                    }
+                });
+
+                eventSource.onopen = () => {
+                    console.log("Conexión SSE establecida con el servidor.");
+                };
+
+                eventSource.onerror = (error) => {
+                    console.error("Error en la conexión SSE:", error);
+                };
+
+                return () => {
+                    eventSource.close();
+                };
+            };
+            fetchInitialData();
+        }, []);
+
+        return (
+            <div className="w-full max-w-2xl mx-auto p-6 bg-gray-900 border border-gray-700 rounded-lg shadow-xl">
+                <img alt="NTT Data Logo" src="logo.png" />
+                <h1 className="text-xl font-bold text-blue-400 mb-4">Eventos de Quarkus</h1>
+                <div className="bg-black border border-blue-500 rounded-lg p-4 h-96 overflow-y-scroll space-y-4 ">
+                    {events.length > 0 ? (
+                        events.map((event, index) => (
+                            <div key={index} className="text-blue-300 font-mono text-sm p-2 border-b border-blue-700 last:border-b-0">
+                                <p><span className="text-gray-400">ID:</span> {event.id}</p>
+                                <p><span className="text-gray-400">Buy:</span> {event.buy}</p>
+                                <p><span className="text-gray-400">Sell:</span> {event.sell}</p>
+                                <p><span className="text-gray-400">DateTime:</span> {event.dateTime}</p>
+                            </div>
+                        ))
+                    ) : (
+                        <p className="text-blue-500 font-mono text-sm text-center mt-20">
+                            Esperando eventos...
+                        </p>
+                    )}
+                </div>
+            </div>
+        );
+    }
+
+    const container = document.getElementById('root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<ExchangeDisplay />);
+
+</script>
+
+</body>
+</html>

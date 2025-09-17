@@ -1,0 +1,17 @@
+### Send POST request with json body
+POST http://localhost:8080/exchange
+Content-Type: application/json
+
+{
+  "buy": 22.00,
+  "sell": 120.00,
+  "dateTime": "31/08/2025 20:43:00"
+}
+
+### GET request with a header
+GET http://localhost:8080/exchange/all
+Accept: application/json
+
+### GET request with a header
+GET http://localhost:8080/exchange/MEDIUM?date=01-09-2025
+Accept: application/json
